@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Player FINAL</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial;
+    background:#121212;
+    color:white;
+    display:flex;
+}
+
+/* SIDEBAR */
+.sidebar{
+    width:260px;
+    background:#000;
+    height:100vh;
+    padding:15px;
+}
+
+.sidebar h2{color:#1db954}
+
+.btn{
+    width:100%;
+    margin:5px 0;
+    padding:10px;
+    border:none;
+    border-radius:10px;
+    background:#1db954;
+    cursor:pointer;
+}
+
+input{
+    width:100%;
+    padding:8px;
+    margin-top:8px;
+    border-radius:8px;
+    border:none;
+}
+
+/* MAIN */
+.main{
+    flex:1;
+    padding:20px;
+}
+
+.song{
+    background:#181818;
+    padding:12px;
+    margin:8px 0;
+    border-radius:10px;
+    display:flex;
+    justify-content:space-between;
+    cursor:pointer;
+}
+
+.song.active{
+    background:#1db954;
+    color:black;
+}
+
+/* PLAYER */
+.player{
+    position:fixed;
+    bottom:0;
+    left:0;
+    right:0;
+    background:#181818;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:10px;
+}
+
+button{
+    background:#1db954;
+    border:none;
+    padding:8px 10px;
+    border-radius:20px;
+    cursor:pointer;
+}
+
+.progress{flex:1}
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+
+<h2>🎧 FINAL PLAYER</h2>
+
+<button class="btn" onclick="createPlaylist()">➕ Playlist</button>
+<button class="btn" onclick="addSong()">🎵 Şarkı Ekle</button>
+<button class="btn" onclick="shuffle()">🔀 Shuffle</button>
+<button class="btn" onclick="repeat()">🔁 Repeat</button>
+
+<input id="search" placeholder="Ara..." onkeyup="search()">
+
+<hr>
+
+<div id="playlists"></div>
+
+</div>
+
+<div class="main" id="list"></div>
+
+<div class="player">
+
+<span id="now">Yok</span>
+
+<button onclick="prev()">⏮</button>
+<button onclick="toggle()">⏯</button>
+<button onclick="next()">⏭</button>
+
+<input type="range" class="progress" id="bar" value="0" step="1" oninput="seek(this.value)">
+
+<audio id="audio"></audio>
+
+</div>
+
+<script>
+
+let audio = document.getElementById("audio");
+
+let data = JSON.parse(localStorage.getItem("data") || JSON.stringify({
+    playlists:{
+        "Default":[
+            {name:"Lo-fi Beat", src:"muzikler/sarki1.mp3"},
+            {name:"Chill Vibe", src:"muzikler/sarki2.mp3"}
+        ]
+    }
+}));
+
+let currentPlaylist = "Default";
+let index = 0;
+let repeatMode = false;
+
+/* KAYDET */
+function save(){
+    localStorage.setItem("data", JSON.stringify(data));
+}
+
+/* PLAYLIST RENDER */
+function renderPlaylists(){
+    let html="";
+
+    Object.keys(data.playlists).forEach(p=>{
+        html += `<div class="song" onclick="selectPlaylist('${p}')">${p}</div>`;
+    });
+
+    document.getElementById("playlists").innerHTML = html;
+}
+
+/* SONG RENDER */
+function render(){
+    let list = data.playlists[currentPlaylist];
+    let html="";
+
+    list.forEach((s,i)=>{
+        html += `
+        <div class="song ${i===index?'active':''}" onclick="play(${i})">
+            <span>${s.name}</span>
+        </div>`;
+    });
+
+    document.getElementById("list").innerHTML = html;
+}
+
+/* PLAYLIST SELECT */
+function selectPlaylist(name){
+    currentPlaylist = name;
+    index = 0;
+    render();
+}
+
+/* PLAY */
+function play(i){
+    let list = data.playlists[currentPlaylist];
+
+    index = i;
+    audio.src = list[i].src;
+    audio.play();
+
+    document.getElementById("now").innerText = list[i].name;
+    render();
+}
+
+/* CONTROLS */
+function toggle(){
+    audio.paused ? audio.play() : audio.pause();
+}
+
+function next(){
+    let list = data.playlists[currentPlaylist];
+    index = (index + 1) % list.length;
+    play(index);
+}
+
+function prev(){
+    let list = data.playlists[currentPlaylist];
+    index = (index - 1 + list.length) % list.length;
+    play(index);
+}
+
+/* SHUFFLE */
+function shuffle(){
+    let list = data.playlists[currentPlaylist];
+    index = Math.floor(Math.random()*list.length);
+    play(index);
+}
+
+/* REPEAT */
+function repeat(){
+    repeatMode = !repeatMode;
+    alert("Repeat: " + repeatMode);
+}
+
+/* PROGRESS */
+audio.ontimeupdate = ()=>{
+    document.getElementById("bar").value = audio.currentTime;
+};
+
+audio.onloadedmetadata = ()=>{
+    document.getElementById("bar").max = audio.duration;
+};
+
+function seek(v){
+    audio.currentTime = v;
+}
+
+/* END */
+audio.onended = ()=>{
+    if(repeatMode) play(index);
+    else next();
+};
+
+/* PLAYLIST EKLE */
+function createPlaylist(){
+    let name = prompt("Playlist adı:");
+    if(name){
+        data.playlists[name] = [];
+        save();
+        renderPlaylists();
+    }
+}
+
+/* ŞARKI EKLE */
+function addSong(){
+    let name = prompt("Şarkı adı:");
+    let src = prompt("MP3 yolu:");
+
+    if(name && src){
+        data.playlists[currentPlaylist].push({name,src});
+        save();
+        render();
+    }
+}
+
+/* ARAMA */
+function search(){
+    let val = document.getElementById("search").value.toLowerCase();
+
+    let list = data.playlists[currentPlaylist].filter(s =>
+        s.name.toLowerCase().includes(val)
+    );
+
+    let html="";
+    list.forEach((s,i)=>{
+        html += `<div class="song">${s.name}</div>`;
+    });
+
+    document.getElementById("list").innerHTML = html;
+}
+
+/* INIT */
+renderPlaylists();
+render();
+
+</script>
+
+</body>
+</html>
